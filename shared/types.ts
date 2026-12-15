@@ -231,3 +231,16 @@ export interface StockDailyChartResponse extends KiwoomResponseBase {
   stk_cd: string;
   stk_dt_pole_chart_qry: StockPeriodChartCandle[];
 }
+
+// 테마 (ka90001 테마그룹별요청)
+export interface ThemeGroupItem {
+  thema_grp_cd: string;
+  thema_nm: string;
+  stk_num: string;
+  flu_rt: string;
+  main_stk: string;
+}
+
+export interface ThemeGroupResponse extends KiwoomResponseBase {
+  thema_grp: ThemeGroupItem[];
+}

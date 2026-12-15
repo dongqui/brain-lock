@@ -20,3 +20,5 @@ export {
   toMinuteCandles,
 } from "./chart.js";
 export type { Candle, MinuteScope } from "./chart.js";
+export { getStockThemes } from "./themeGroups.js";
+export type { StockThemeIndex } from "./themeGroups.js";
