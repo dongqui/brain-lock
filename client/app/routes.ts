@@ -4,6 +4,7 @@ export default [
   index("routes/trade.tsx"),
   route("themes", "routes/themes.tsx"),
   route("guard", "routes/guard.tsx"),
+  route("agent", "routes/agent.tsx"),
   route("api/stocks", "routes/api/stocks.ts"),
   route("api/index", "routes/api/index.ts"),
   route("api/account", "routes/api/account.ts"),
