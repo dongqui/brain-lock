@@ -25,3 +25,21 @@ ${list([
   "targets에는 1차·2차 청산 기준을 구체적인 가격과 함께 적는다.",
   "themes.briefing이 null이면 이 종목이 오늘 주도 테마에 속하는지 알 수 없다는 뜻이다. checkYourself에 넣는다.",
 ])}`;
+
+export const MONEY_RADAR_CHECK =
+  "오늘의 테마와 재료 확인: https://www.money-radar.co.kr/#/theme";
+
+export const BRIEFING_INSTRUCTION = `지금 시장 상황을 원칙에 비추어 브리핑하라. 차트 이미지는 없다.
+
+${list([
+  ...COMMON,
+  "marketState는 원칙 문서의 시장 판단 기준으로 정하고 근거를 marketReason에 적는다.",
+  "strongStocks(지금 거래대금과 등락률이 기준을 넘는 종목)를 같이 움직이는 종목끼리 테마로 묶는다. 묶는 근거는 공통 소속 테마(kiwoomThemes)와 회사가 하는 사업에 대한 지식이다.",
+  "사용자 등록 테마(userThemes)에 속한 종목은 그 테마 이름을 쓰고 userRegistered를 true로 한다.",
+  "한 종목만 있는 묶음은 테마로 치지 않는다.",
+  "테마 안에서 등락률과 거래대금으로 1·2·3등(rank)을 매긴다. limitUpCount는 등락률이 상한가 수준인 종목 수다.",
+  "뉴스가 없으므로 오늘의 재료는 추정하지 않는다. 묶은 근거가 약하면 confidence를 낮춘다.",
+  `checkYourself에 항상 "${MONEY_RADAR_CHECK}"를 넣는다.`,
+  "timeZoneNote에는 현재 구간에서 원칙 문서가 유효하다고 한 매매 유형을 적는다. 구간이 '마감'이면 다음 거래일 준비 관점으로 적는다.",
+  "strongStocks가 비어 있으면 leadingThemes를 비우고 그 사실을 cautions에 적는다.",
+])}`;
