@@ -108,6 +108,8 @@ No test runner is configured yet.
 | `ranking.ts` | 거래대금 상위 종목 조회                                                           |
 | `socket.ts`  | Kiwoom WebSocket 클라이언트 — `createKiwoomSocket(environment?)` 팩토리           |
 | `stocks.ts`  | 종목 마스터 조회 (코스피 + 코스닥)                                                |
+| `chart.ts`   | 일봉·분봉 차트 조회 (통합 기준) — `getDailyChart`, `getMinuteChart`              |
+| `themeGroups.ts` | 종목의 키움 테마 소속 조회 — `getStockThemes`                                 |
 | `types.ts`   | 모든 TypeScript 타입 정의                                                         |
 | `index.ts`   | 배럴 익스포트                                                                     |
 
@@ -142,6 +144,24 @@ No test runner is configured yet.
 | `app/routes/trade/components/TradeConfirmModal.tsx` | 매수 전 체크리스트 모달                         |
 | `app/shared/components/Modal.tsx`                   | 공통 모달 프리미티브                            |
 | `app/shared/utils.ts`                               | 공통 유틸 (`parsePrice` 등)                     |
+| `app/agent/claude.server.ts`                        | 이 PC의 Claude Code를 `claude -p`로 실행 (동시 1건) |
+| `app/agent/principles.server.ts`                    | 원칙 문서(`docs/agent/principles.md`) 로드, 규칙 ID |
+| `app/agent/indicators.ts`, `session.ts`             | 이평·배열·거래량 배수·고저점, 시간대 구간 판정  |
+| `app/agent/chartImage.server.ts`                    | 봉차트 PNG 생성 (Claude가 읽는 이미지)          |
+| `app/agent/advice.server.ts`                        | 매수 전 조언 — `POST /api/agent/advice`         |
+| `app/agent/briefing.server.ts`                      | 시황 브리핑 — `POST /api/agent/briefing`        |
+| `app/agent/recommend.server.ts`                     | 종목 추천 — `POST /api/agent/recommend`         |
+| `app/routes/agent.tsx`                              | `/agent` — 브리핑·추천 화면                     |
+| `app/routes/trade/components/AgentAdvicePanel.tsx`  | 매수 확인 창의 조언 패널 (주문을 막지 않음)     |
+
+### 에이전트 (`client/app/agent/`)
+
+원칙 문서를 기준으로 시황 브리핑, 종목 추천, 매수 전 조언을 한다. 코드가 키움 데이터(통합 KRX+NXT 기준)와 차트 이미지를 모아 넘기고, Claude가 정해진 형식의 JSON으로 답한다. 주문을 내거나 막지 않는다.
+
+- 이 PC의 Claude Code 로그인(구독)에 의존한다. `claude auth login`이 되어 있어야 한다.
+- `ANTHROPIC_API_KEY`를 `.env*`에 넣지 않는다. 있으면 구독이 아니라 API 요금으로 과금된다(자식 프로세스 환경에서도 제거한다).
+- `docs/agent/`(원칙 문서, 강의 정리 노트, 실행 기록 `runs/`)는 커밋하지 않는다. 강의 문장을 코드나 커밋되는 문서에 옮기지 않는다.
+- 종목코드는 6자리로 다루고, 키움 차트 조회 때만 `_AL`(통합) 접미를 붙인다(`shared/chart.ts`). 순위 응답의 `stk_cd`에는 접미가 붙어 온다.
 
 ### Environment Variables
 
