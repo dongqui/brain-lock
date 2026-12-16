@@ -16,3 +16,11 @@ export function getLatestBriefing(
   }
   return latest;
 }
+
+const kstDate = (d: Date) =>
+  new Date(d.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+// 오늘(KST) 만든 브리핑만. 서버를 밤새 켜 둬도 어제 테마를 오늘 것으로 쓰지 않는다.
+export function getTodayBriefing(now: Date): AgentResponse<BriefingResult> | null {
+  return latest && kstDate(new Date(latest.at)) === kstDate(now) ? latest : null;
+}

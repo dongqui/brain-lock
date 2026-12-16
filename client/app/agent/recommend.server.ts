@@ -104,7 +104,7 @@ async function fetchCharts(code: string): Promise<CandidateCharts> {
 }
 
 export async function runRecommend(): Promise<AgentResponse<RecommendResult>> {
-  // 브리핑이 끝난 뒤 추천을 실행하므로 동시 실행 제한에 걸리지 않는다
+  // 브리핑과 추천은 같은 잠금(withAgentLock) 안에서 차례로 실행된다
   const briefing = getLatestBriefing(BRIEFING_MAX_AGE_MS) ?? (await runBriefing());
 
   const now = new Date();

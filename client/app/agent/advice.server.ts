@@ -20,7 +20,7 @@ import {
   type DailyLevels,
   type IndicatorSummary,
 } from "./indicators";
-import { getLatestBriefing } from "./latestBriefing.server";
+import { getTodayBriefing } from "./latestBriefing.server";
 import { ADVICE_INSTRUCTION } from "./prompts";
 import {
   ADVICE_SCHEMA,
@@ -171,7 +171,10 @@ async function loadMarketInfo(code: string) {
   return { name: stock?.name ?? code, index, rankingItem, userThemes, kiwoomThemes };
 }
 
-export async function runAdvice(code: string): Promise<AgentResponse<AdviceResult>> {
+export async function runAdvice(
+  code: string,
+  signal?: AbortSignal
+): Promise<AgentResponse<AdviceResult>> {
   const now = new Date();
   // 차트 조회 실패는 그대로 던진다(조언에는 세 차트가 모두 필요하다)
   const [daily, min30, min3, info] = await Promise.all([
@@ -192,7 +195,7 @@ export async function runAdvice(code: string): Promise<AgentResponse<AdviceResul
     kiwoomThemes: info.kiwoomThemes,
     userThemes: info.userThemes,
     index: info.index,
-    briefing: getLatestBriefing()?.result ?? null,
+    briefing: getTodayBriefing(now)?.result ?? null,
   });
 
   const runDir = await createRunDir("advice");
@@ -210,6 +213,6 @@ export async function runAdvice(code: string): Promise<AgentResponse<AdviceResul
     imagePaths: context.charts.map((c) => png(c.file)),
     schema: ADVICE_SCHEMA,
     runDir,
-  });
+  }, { signal });
   return { result: output, unknownRuleIds, durationMs, at: now.toISOString() };
 }

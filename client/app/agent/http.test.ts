@@ -29,3 +29,17 @@ test("badRequest는 400 bad_request", async () => {
   assert.equal(res.status, 400);
   assert.deepEqual(await res.json(), { error: "x", code: "bad_request" });
 });
+test("실행 중에 온 두 번째 요청은 수집을 시작하지 않고 409", async () => {
+  let release = () => {};
+  let secondStarted = false;
+  const done = { result: {}, unknownRuleIds: [], durationMs: 0, at: "t" };
+  const first = agentResponse(() => new Promise<typeof done>((r) => (release = () => r(done))));
+  const second = await agentResponse(async () => {
+    secondStarted = true;
+    return { result: {}, unknownRuleIds: [], durationMs: 0, at: "t" };
+  });
+  assert.equal(second.status, 409);
+  assert.equal(secondStarted, false);
+  release();
+  assert.equal((await first).status, 200);
+});

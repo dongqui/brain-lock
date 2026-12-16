@@ -32,7 +32,8 @@ const AFTER_CLOSE_MIN_TRADING_VALUE = 200_000;
 // 현재 시각에 "거래대금이 충분하다"고 볼 하한(백만원)
 export function minTradingValueAt(now: Date): number {
   const zone = getSessionZone(now);
-  if (zone === "애프터" || zone === "마감") return AFTER_CLOSE_MIN_TRADING_VALUE;
+  // 자정~08시(장전)의 순위는 전일 하루치라 마감 기준으로 본다
+  if (zone === "애프터" || zone === "마감" || zone === "장전") return AFTER_CLOSE_MIN_TRADING_VALUE;
   const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
   const sinceOpen = kst.getUTCHours() * 60 + kst.getUTCMinutes() - 9 * 60;
   const step = MIN_TRADING_VALUE_STEPS.find(([minutes]) => sinceOpen >= minutes);

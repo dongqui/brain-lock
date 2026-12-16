@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, beforeEach, test } from "node:test";
-import { AgentError, runClaude, type AgentErrorCode, type ClaudeRequest } from "./claude.server";
+import { AgentError, runClaude, withAgentLock, type AgentErrorCode, type ClaudeRequest } from "./claude.server";
 
 const FAKE = path.join(import.meta.dirname, "fixtures", "fake-claude.mjs");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "agent-claude-"));
@@ -81,15 +81,30 @@ test("시간 초과면 timeout", async () => {
   await assert.rejects(runClaude(request(), fake(200)), hasCode("timeout"));
 });
 
-test("실행 중에 또 부르면 busy이고, 끝난 뒤에는 다시 실행된다", async () => {
-  const first = runClaude<FakeOutput>(request(), fake());
-  await assert.rejects(runClaude(request(), fake()), hasCode("busy"));
+test("withAgentLock: 실행 중에 또 부르면 busy이고, 끝난 뒤에는 다시 실행된다", async () => {
+  let release = () => {};
+  const first = withAgentLock(() => new Promise<void>((r) => (release = r)));
+  await assert.rejects(withAgentLock(async () => {}), hasCode("busy"));
+  release();
   await first;
-  const again = await runClaude<FakeOutput>(request(), fake());
-  assert.equal(again.output.hasKey, false);
+  assert.equal(await withAgentLock(async () => "ok"), "ok");
 });
 
-test("실패한 뒤에도 실행 중 상태가 풀린다", async () => {
+test("withAgentLock: 실패해도 잠금이 풀린다", async () => {
+  await assert.rejects(withAgentLock(() => Promise.reject(new Error("x"))));
+  assert.equal(await withAgentLock(async () => "ok"), "ok");
+});
+
+test("요청이 취소되면 자식 프로세스를 죽이고 바로 끝난다", async () => {
+  process.env.FAKE_MODE = "slow";
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), 150);
+  const startedAt = Date.now();
+  await assert.rejects(runClaude(request(), { ...fake(), signal: controller.signal }), hasCode("timeout"));
+  assert.ok(Date.now() - startedAt < 3000);
+});
+
+test("실패한 뒤에도 다시 실행된다", async () => {
   process.env.FAKE_MODE = "fail";
   await assert.rejects(runClaude(request(), fake()), hasCode("claude_unavailable"));
   process.env.FAKE_MODE = "ok";

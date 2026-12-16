@@ -98,7 +98,8 @@ function runProcess(
   args: string[],
   input: string,
   cwd: string,
-  timeoutMs: number
+  timeoutMs: number,
+  signal?: AbortSignal
 ): Promise<ProcessResult> {
   // API 키가 있으면 구독이 아니라 API 요금으로 과금된다
   const { ANTHROPIC_API_KEY: _removed, ...env } = process.env;
@@ -108,20 +109,32 @@ function runProcess(
     let stdout = "";
     let stderr = "";
     let timedOut = false;
+    let aborted = false;
     const timer = setTimeout(() => {
       timedOut = true;
       child.kill();
     }, timeoutMs);
+    // 요청한 쪽이 떠나면(창 닫음 등) 더 기다리지 않는다
+    const onAbort = () => {
+      aborted = true;
+      child.kill();
+    };
+    signal?.addEventListener("abort", onAbort);
+    if (signal?.aborted) onAbort();
 
     child.stdout.setEncoding("utf8").on("data", (c: string) => (stdout += c));
     child.stderr.setEncoding("utf8").on("data", (c: string) => (stderr += c));
     child.on("error", (e) => {
       clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
       reject(new AgentError("claude_unavailable", `claude를 실행할 수 없습니다: ${e.message}`));
     });
     child.on("close", (code) => {
       clearTimeout(timer);
-      if (timedOut) {
+      signal?.removeEventListener("abort", onAbort);
+      if (aborted) {
+        reject(new AgentError("timeout", "요청이 취소됐습니다"));
+      } else if (timedOut) {
         reject(new AgentError("timeout", `${timeoutMs / 1000}초 안에 응답이 없습니다`));
       } else {
         resolve({ code, stdout, stderr });
@@ -146,51 +159,64 @@ function parseJson(text: string): Record<string, unknown> | null {
 
 let running = false;
 
-export async function runClaude<T extends { ruleIds: string[] }>(
-  req: ClaudeRequest,
-  opts: { command?: string; args?: string[]; timeoutMs?: number } = {}
-): Promise<ClaudeResult<T>> {
+// 판단은 한 번에 하나만. 데이터 수집부터 Claude 응답까지를 한 실행으로 묶는다.
+export async function withAgentLock<T>(run: () => Promise<T>): Promise<T> {
   if (running) throw new AgentError("busy", "이미 실행 중입니다");
   running = true;
   try {
-    const principles = await loadPrinciples().catch(() => {
-      throw new AgentError("principles_missing", "원칙 문서(docs/agent/principles.md)가 없습니다");
-    });
-
-    await fsp.writeFile(
-      path.join(req.runDir, "input.json"),
-      JSON.stringify({ kind: req.kind, data: req.data, imagePaths: req.imagePaths }, null, 2)
-    );
-
-    const startedAt = Date.now();
-    const { code, stdout, stderr } = await runProcess(
-      opts.command ?? claudeCommand(),
-      opts.args ?? claudeArgs(req.schema),
-      buildPrompt(req, principles.text),
-      req.runDir,
-      opts.timeoutMs ?? DEFAULT_TIMEOUT_MS
-    );
-    const durationMs = Date.now() - startedAt;
-
-    const body = parseJson(stdout);
-    if (code !== 0) {
-      // 로그인 만료 같은 오류는 stderr가 아니라 stdout JSON의 result에 온다
-      const reason = stderr.trim() || String(body?.result ?? stdout).trim();
-      throw new AgentError("claude_unavailable", `claude 실행 실패: ${reason.slice(0, 300)}`);
-    }
-
-    const output = body?.structured_output as T | undefined;
-    if (!output || !Array.isArray(output.ruleIds)) {
-      throw new AgentError("invalid_output", "Claude가 형식에 맞는 결과를 내지 않았습니다");
-    }
-
-    await fsp.writeFile(path.join(req.runDir, "output.json"), JSON.stringify(output, null, 2));
-    return {
-      output,
-      unknownRuleIds: unknownRuleIds(output.ruleIds, principles.ruleIds),
-      durationMs,
-    };
+    return await run();
   } finally {
     running = false;
   }
+}
+
+export type RunOptions = {
+  command?: string;
+  args?: string[];
+  timeoutMs?: number;
+  signal?: AbortSignal;
+};
+
+export async function runClaude<T extends { ruleIds: string[] }>(
+  req: ClaudeRequest,
+  opts: RunOptions = {}
+): Promise<ClaudeResult<T>> {
+  const principles = await loadPrinciples().catch(() => {
+    throw new AgentError("principles_missing", "원칙 문서(docs/agent/principles.md)가 없습니다");
+  });
+
+  await fsp.writeFile(
+    path.join(req.runDir, "input.json"),
+    JSON.stringify({ kind: req.kind, data: req.data, imagePaths: req.imagePaths }, null, 2)
+  );
+
+  const startedAt = Date.now();
+  const { code, stdout, stderr } = await runProcess(
+    opts.command ?? claudeCommand(),
+    opts.args ?? claudeArgs(req.schema),
+    buildPrompt(req, principles.text),
+    req.runDir,
+    opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    opts.signal
+  );
+  const durationMs = Date.now() - startedAt;
+
+  const body = parseJson(stdout);
+  if (code !== 0) {
+    // 로그인 만료 같은 오류는 stderr가 아니라 stdout JSON의 result에 온다
+    const reason = stderr.trim() || String(body?.result ?? stdout).trim();
+    throw new AgentError("claude_unavailable", `claude 실행 실패: ${reason.slice(0, 300)}`);
+  }
+
+  const output = body?.structured_output as T | undefined;
+  if (!output || !Array.isArray(output.ruleIds)) {
+    throw new AgentError("invalid_output", "Claude가 형식에 맞는 결과를 내지 않았습니다");
+  }
+
+  await fsp.writeFile(path.join(req.runDir, "output.json"), JSON.stringify(output, null, 2));
+  return {
+    output,
+    unknownRuleIds: unknownRuleIds(output.ruleIds, principles.ruleIds),
+    durationMs,
+  };
 }

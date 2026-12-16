@@ -1,4 +1,4 @@
-import { AgentError, type AgentErrorCode } from "./claude.server";
+import { AgentError, withAgentLock, type AgentErrorCode } from "./claude.server";
 import type { AgentErrorResponse, AgentResponse } from "./schemas";
 
 const STATUS: Record<AgentErrorCode, number> = {
@@ -19,7 +19,7 @@ export async function agentResponse<T>(
   run: () => Promise<AgentResponse<T>>
 ): Promise<Response> {
   try {
-    return Response.json(await run());
+    return Response.json(await withAgentLock(run));
   } catch (e) {
     const body: AgentErrorResponse =
       e instanceof AgentError

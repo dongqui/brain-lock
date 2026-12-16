@@ -67,3 +67,5 @@ test("minTradingValueAt: 주말은 마감 기준", () =>
   assert.equal(minTradingValueAt(kst("2026-12-12T10:00:00")), 200_000));
 test("minTradingValueAt: 정규장 전(프리)은 장 시작 기준", () =>
   assert.equal(minTradingValueAt(kst("2026-12-14T08:30:00")), 5_000));
+test("minTradingValueAt: 자정 넘은 장전은 전일 마감 기준", () =>
+  assert.equal(minTradingValueAt(kst("2026-12-15T07:00:00")), 200_000));

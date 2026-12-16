@@ -8,5 +8,5 @@ export async function action({ request }: ActionFunctionArgs) {
   if (typeof code !== "string" || !/^\d{6}$/.test(code)) {
     return badRequest("종목코드는 6자리 숫자여야 합니다");
   }
-  return agentResponse(() => runAdvice(code));
+  return agentResponse(() => runAdvice(code, request.signal));
 }
