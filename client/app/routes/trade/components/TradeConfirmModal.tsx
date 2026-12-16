@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Modal } from "~/shared/components/Modal";
 import { useStockThemeStatus } from "~/routes/themes/hooks/useStockThemeStatus";
 import type { IndexTrend } from "~/routes/trade/hooks/queries/useIndexTrend";
+import { AgentAdvicePanel } from "./AgentAdvicePanel";
 
 interface TradeConfirmModalProps {
   open: boolean;
@@ -116,6 +117,7 @@ export function TradeConfirmModal({
               </li>
             ))}
           </ul>
+          {stockCode && <AgentAdvicePanel stockCode={stockCode} />}
         </>
       ) : (
         <p className="text-sm text-gray-300">매도 주문을 접수하시겠습니까?</p>

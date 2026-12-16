@@ -13,5 +13,6 @@ export default [
   route("api/themes/:id/stocks", "routes/api/themes.$id.stocks.ts"),
   route("api/themes/:id/stocks/reorder", "routes/api/themes.$id.stocks.reorder.ts"),
   route("api/themes/:id/stocks/:code", "routes/api/themes.$id.stocks.$code.ts"),
+  route("api/agent/advice", "routes/api/agent.advice.ts"),
   route(".well-known/appspecific/com.chrome.devtools.json", "routes/api/devtools.ts"),
 ] satisfies RouteConfig;
