@@ -95,3 +95,52 @@ export const BRIEFING_SCHEMA = objectSchema({
   checkYourself: STRINGS,
   ruleIds: STRINGS,
 });
+
+export type RecommendPick = {
+  code: string;
+  name: string;
+  technique: string;
+  reasons: string[];
+  entry: string;
+  stop: string;
+  targets: string[];
+  risks: string[];
+  confidence: Confidence;
+  ruleIds: string[];
+};
+
+export type CandidateNote = { code: string; name: string; reason: string };
+
+export type RecommendResult = {
+  picks: RecommendPick[];
+  rejected: CandidateNote[];
+  skipped: CandidateNote[]; // 차트 조회 실패로 판단하지 못한 후보. Claude가 아니라 코드가 채운다
+  noPickReason: string; // picks가 비었을 때의 이유, 아니면 빈 문자열
+  checkYourself: string[];
+  ruleIds: string[];
+};
+
+export const RECOMMEND_SCHEMA = objectSchema({
+  picks: {
+    type: "array",
+    items: objectSchema({
+      code: STRING,
+      name: STRING,
+      technique: STRING,
+      reasons: STRINGS,
+      entry: STRING,
+      stop: STRING,
+      targets: STRINGS,
+      risks: STRINGS,
+      confidence: enumOf("상", "중", "하"),
+      ruleIds: STRINGS,
+    }),
+  },
+  rejected: {
+    type: "array",
+    items: objectSchema({ code: STRING, name: STRING, reason: STRING }),
+  },
+  noPickReason: STRING,
+  checkYourself: STRINGS,
+  ruleIds: STRINGS,
+});

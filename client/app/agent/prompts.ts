@@ -43,3 +43,17 @@ ${list([
   "timeZoneNote에는 현재 구간에서 원칙 문서가 유효하다고 한 매매 유형을 적는다. 구간이 '마감'이면 다음 거래일 준비 관점으로 적는다.",
   "strongStocks가 비어 있으면 leadingThemes를 비우고 그 사실을 cautions에 적는다.",
 ])}`;
+
+export const RECOMMEND_INSTRUCTION = `데이터의 candidates(오늘 주도 테마의 상위 종목과 거래대금 상위 종목) 가운데 지금 원칙에 맞는 매수 자리가 있는 종목을 골라라.
+
+${list([
+  ...COMMON,
+  "후보마다 원칙 문서의 매수 기법 중 지금 자리에 해당하는 것이 있는지 본다. 없거나 금지·제외 조건에 걸리면 rejected에 이유와 함께 넣는다.",
+  "조건에 맞는 종목이 없으면 picks를 비우고 noPickReason에 이유를 적는다. 억지로 채우지 않는다. picks가 있으면 noPickReason은 빈 문자열이다.",
+  "후발주는 추천하지 않는다. candidate.themeRank가 테마 안 서열이고, theme가 null이면 주도 테마 소속이 확인되지 않은 종목이다.",
+  "현재 구간(zone)에서 유효하지 않은 기법은 쓰지 않는다.",
+  "모든 후보는 picks나 rejected 중 한 곳에 반드시 들어간다.",
+  "entry에는 진입 조건과 가격대를, stop에는 손절 기준 가격과 근거를, targets에는 청산 기준 가격을 적는다.",
+  "briefing은 직전 시황 브리핑이다. 시장이 약세면 원칙 문서가 허용하는 범위로만 추천한다.",
+  `checkYourself에 항상 "${MONEY_RADAR_CHECK}"를 넣는다.`,
+])}`;
