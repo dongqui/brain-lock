@@ -31,23 +31,26 @@ assert.equal(
 );
 assert.equal(pickCompositeIndex([], "0"), undefined);
 
+// ka20003 실제 응답 형태. 지수(cur_prc)에는 등락 부호가 붙어 온다.
 const item: IndustryIndexItem = {
-  upjong_cd: "001",
-  upjong_nm: "종합(KOSPI)",
-  cur_idx: "2500.12",
+  stk_cd: "001",
+  stk_nm: "종합(KOSPI)",
+  cur_prc: "-2500.12",
+  pre_sig: "5",
   pred_pre: "-3.4",
-  pred_pre_sig: "5",
   flu_rt: "-0.14",
   trde_qty: "1000",
   trde_prica: "2000",
-  up_cnt: "100",
-  down_cnt: "800",
-  flat_cnt: "50",
+  rising: "100",
+  stdns: "50",
+  fall: "800",
 };
 const mapped = toIndustryTheme(item);
 assert.equal(mapped.code, "001");
 assert.equal(mapped.index, 2500.12);
 assert.equal(mapped.changeRate, -0.14);
+assert.equal(mapped.upCount, 100);
 assert.equal(mapped.downCount, 800);
+assert.equal(mapped.flatCount, 50);
 
 console.log("sector.test.ts OK");

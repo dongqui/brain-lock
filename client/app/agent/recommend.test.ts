@@ -68,16 +68,30 @@ test("collectCandidateData: 한 후보가 실패하면 그 후보만 skipped", a
   const r = await collectCandidateData([cand("A1"), cand("A2")], async (code) => {
     if (code === "A2") throw new Error("Kiwoom API error [5]: 조회 실패");
     return { daily: rising(300), min5: rising(600) };
-  });
+  }, 0);
   assert.deepEqual(r.ok.map((o) => o.candidate.code), ["A1"]);
   assert.equal(r.skipped[0].code, "A2");
   assert.ok(r.skipped[0].reason.includes("조회 실패"));
 });
 
 test("collectCandidateData: 봉이 하나도 없는 후보도 skipped", async () => {
-  const r = await collectCandidateData([cand("A1")], async () => ({ daily: [], min5: [] }));
+  const r = await collectCandidateData([cand("A1")], async () => ({ daily: [], min5: [] }), 0);
   assert.equal(r.ok.length, 0);
   assert.equal(r.skipped[0].code, "A1");
+});
+
+test("collectCandidateData: 후보 사이에 간격을 둔다 (키움 호출 한도)", async () => {
+  const starts: number[] = [];
+  await collectCandidateData(
+    [cand("A1"), cand("A2"), cand("A3")],
+    async () => {
+      starts.push(Date.now());
+      return { daily: rising(300), min5: rising(600) };
+    },
+    40
+  );
+  assert.ok(starts[1] - starts[0] >= 35, `gap ${starts[1] - starts[0]}ms`);
+  assert.ok(starts[2] - starts[1] >= 35, `gap ${starts[2] - starts[1]}ms`);
 });
 
 test("RECOMMEND_SCHEMA: Claude 출력에 skipped는 없다", () => {

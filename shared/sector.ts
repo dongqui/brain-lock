@@ -14,20 +14,20 @@ const COMPOSITE_CODE: Record<SectorMarketType, string> = {
 
 export function toIndustryTheme(item: IndustryIndexItem): IndustryTheme {
   return {
-    code: item.upjong_cd,
-    name: item.upjong_nm,
-    index: Number(item.cur_idx),
+    code: item.stk_cd,
+    name: item.stk_nm,
+    index: Math.abs(Number(item.cur_prc)),
     change: Number(item.pred_pre),
     changeRate: Number(item.flu_rt),
     tradingVolume: Number(item.trde_qty),
     tradingAmount: Number(item.trde_prica),
-    upCount: Number(item.up_cnt),
-    downCount: Number(item.down_cnt),
-    flatCount: Number(item.flat_cnt),
+    upCount: Number(item.rising),
+    downCount: Number(item.fall),
+    flatCount: Number(item.stdns),
   };
 }
 
-// 종합지수 코드로 찾고, 없으면 목록 첫 항목으로 폴백 (실제 코드값 미확정 대비)
+// 종합지수 코드로 찾고, 없으면 목록 첫 항목으로 폴백
 export function pickCompositeIndex(
   themes: IndustryTheme[],
   market: SectorMarketType
@@ -40,11 +40,11 @@ export async function getIndustryIndices(
   market: SectorMarketType
 ): Promise<IndustryTheme[]> {
   const { data } = await kiwoomClient.post<IndustryIndexResponse>(
-    "/api/dostk/sector",
-    { mrkt_tp: market },
+    "/api/dostk/sect",
+    { inds_cd: COMPOSITE_CODE[market] },
     { headers: { "api-id": "ka20003" } }
   );
-  return (data.upjong_index ?? []).map(toIndustryTheme);
+  return (data.all_inds_idex ?? []).map(toIndustryTheme);
 }
 
 export async function getCompositeIndex(

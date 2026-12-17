@@ -69,17 +69,21 @@ export function pickCandidates(
 
 type CandidateCharts = { daily: Candle[]; min5: Candle[] };
 
-// 키움 조회 한도 때문에 후보를 하나씩 조회한다. 실패한 후보는 건너뛴다.
+const CANDIDATE_GAP_MS = 500; // 키움 초당 5건 한도. 후보당 2건을 조회한다
+
+// 키움 조회 한도 때문에 후보를 하나씩, 간격을 두고 조회한다. 실패한 후보는 건너뛴다.
 export async function collectCandidateData(
   candidates: Candidate[],
-  fetchCharts: (code: string) => Promise<CandidateCharts>
+  fetchCharts: (code: string) => Promise<CandidateCharts>,
+  gapMs: number
 ): Promise<{
   ok: ({ candidate: Candidate } & CandidateCharts)[];
   skipped: CandidateNote[];
 }> {
   const ok: ({ candidate: Candidate } & CandidateCharts)[] = [];
   const skipped: CandidateNote[] = [];
-  for (const candidate of candidates) {
+  for (const [i, candidate] of candidates.entries()) {
+    if (i > 0) await new Promise((resolve) => setTimeout(resolve, gapMs));
     try {
       const charts = await fetchCharts(candidate.code);
       if (charts.daily.length === 0 || charts.min5.length === 0) {
@@ -117,7 +121,7 @@ export async function runRecommend(): Promise<AgentResponse<RecommendResult>> {
   }));
 
   const candidates = pickCandidates(briefing.result, ranking, minTradingValueAt(now));
-  const { ok, skipped } = await collectCandidateData(candidates, fetchCharts);
+  const { ok, skipped } = await collectCandidateData(candidates, fetchCharts, CANDIDATE_GAP_MS);
   if (candidates.length > 0 && ok.length === 0) {
     throw new Error(`후보 ${candidates.length}개의 차트를 모두 조회하지 못했습니다`);
   }
