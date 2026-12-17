@@ -82,6 +82,7 @@ function BriefingView({ data }: { data: AgentResponse<BriefingResult> }) {
                   {t.name}
                   <span className="ml-2 text-xs font-normal text-gray-400">
                     강도 {t.strength} · 확신 {t.confidence}
+                    {t.duration && ` · ${t.duration}`}
                     {t.limitUpCount > 0 && ` · 상한가 ${t.limitUpCount}`}
                     {t.userRegistered && " · 내 테마"}
                   </span>
@@ -98,6 +99,27 @@ function BriefingView({ data }: { data: AgentResponse<BriefingResult> }) {
           </ul>
         )}
       </Section>
+      {r.recentThemes.length > 0 && (
+        <Section title="최근 며칠 주도 테마 (오늘은 쉬는 중)">
+          <ul className="space-y-2">
+            {r.recentThemes.map((t) => (
+              <li key={t.name} className="border border-gray-700 rounded-lg p-2">
+                <p className="font-semibold text-white">
+                  {t.name}
+                  <span className="ml-2 text-xs font-normal text-gray-400">마지막 주도 {t.lastLedDate}</span>
+                </p>
+                <p className="text-xs text-gray-300 mt-1">
+                  {[...t.stocks]
+                    .sort((a, b) => a.rank - b.rank)
+                    .map((s) => `${s.rank}등 ${s.name}`)
+                    .join(" · ")}
+                </p>
+                <p className="text-xs text-gray-400 mt-1">{t.note}</p>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
       <Section title="지금 유효한 매매">{r.timeZoneNote}</Section>
       <Section title="주의">
         <Lines items={r.cautions} />

@@ -16,9 +16,10 @@ export { getCompositeIndex } from "./sector.js";
 export {
   getDailyChart,
   getMinuteChart,
+  getPeriodChart,
   toDailyCandles,
   toMinuteCandles,
 } from "./chart.js";
-export type { Candle, MinuteScope } from "./chart.js";
+export type { Candle, ChartPeriod, MinuteScope } from "./chart.js";
 export { getStockThemes } from "./themeGroups.js";
 export type { StockThemeIndex } from "./themeGroups.js";

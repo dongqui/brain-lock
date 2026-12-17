@@ -1,5 +1,6 @@
 import { kiwoomClient } from "./client.js";
 import type {
+  KiwoomResponseBase,
   StockDailyChartResponse,
   StockMinuteChartCandle,
   StockMinuteChartResponse,
@@ -13,6 +14,7 @@ export type Candle = {
   low: number;
   close: number;
   volume: number;
+  tradingValue?: number; // 일봉에만 있다. 백만원
 };
 
 export type MinuteScope = "1" | "3" | "5" | "10" | "15" | "30" | "45" | "60";
@@ -41,7 +43,9 @@ export function toMinuteCandles(rows: StockMinuteChartCandle[]): Candle[] {
 }
 
 export function toDailyCandles(rows: StockPeriodChartCandle[]): Candle[] {
-  return rows.map((r) => toCandle(r.dt, r)).sort(byTime);
+  return rows
+    .map((r) => ({ ...toCandle(r.dt, r), tradingValue: Number(r.trde_prica) }))
+    .sort(byTime);
 }
 
 // 통합(KRX+NXT) 차트 종목코드
@@ -79,4 +83,33 @@ export async function getMinuteChart(
     { headers: { "api-id": "ka10080" } }
   );
   return toMinuteCandles(data.stk_min_pole_chart_qry ?? []).slice(-count);
+}
+
+export type ChartPeriod = "week" | "month" | "year";
+
+const PERIOD_API = {
+  week: { id: "ka10082", key: "stk_stk_pole_chart_qry" },
+  month: { id: "ka10083", key: "stk_mth_pole_chart_qry" },
+  year: { id: "ka10094", key: "stk_yr_pole_chart_qry" },
+} as const;
+
+type PeriodChartResponse = KiwoomResponseBase &
+  Partial<Record<(typeof PERIOD_API)[ChartPeriod]["key"], StockPeriodChartCandle[]>>;
+
+// 주봉·월봉·연봉. time은 그 기간의 첫 거래일이다
+export async function getPeriodChart(
+  code: string,
+  period: ChartPeriod,
+  count: number
+): Promise<Candle[]> {
+  const { id, key } = PERIOD_API[period];
+  const { data } = await kiwoomClient.post<PeriodChartResponse>(
+    "/api/dostk/chart",
+    { stk_cd: integrated(code), base_dt: todayKst(), upd_stkpc_tp: "1" },
+    { headers: { "api-id": id } }
+  );
+  return (data[key] ?? [])
+    .map((r) => toCandle(r.dt, r))
+    .sort(byTime)
+    .slice(-count);
 }

@@ -2,14 +2,30 @@ import path from "node:path";
 import {
   getDailyChart,
   getMinuteChart,
+  getPeriodChart,
   getTopTradingValue,
   type Candle,
 } from "@brain-lock/kiwoom";
-import { bareCode, compactSummary, kstString } from "./advice.server";
+import {
+  LONG_BARS,
+  MONTHLY_COUNT,
+  WEEKLY_COUNT,
+  bareCode,
+  compactSummary,
+  inSequence,
+  kstString,
+} from "./advice.server";
 import { minTradingValueAt, runBriefing } from "./briefing.server";
 import { renderChartPng } from "./chartImage.server";
 import { createRunDir, runClaude } from "./claude.server";
-import { DAILY_MA_PERIODS, MINUTE_MA_PERIODS, dailyLevels, summarize } from "./indicators";
+import {
+  DAILY_MA_PERIODS,
+  MINUTE_MA_PERIODS,
+  MONTHLY_MA_PERIODS,
+  WEEKLY_MA_PERIODS,
+  dailyLevels,
+  summarize,
+} from "./indicators";
 import { getLatestBriefing } from "./latestBriefing.server";
 import { RECOMMEND_INSTRUCTION } from "./prompts";
 import {
@@ -57,30 +73,39 @@ export function pickCandidates(
           .map((s): Candidate => ({ code: s.code, name: s.name, theme: t.name, themeRank: s.rank }))
       )
   );
+  // 최근 며칠 주도였고 오늘은 쉬는 테마의 1·2등
+  const fromRecent = briefing.recentThemes.flatMap((t) =>
+    [...t.stocks]
+      .sort((a, b) => a.rank - b.rank)
+      .slice(0, PER_THEME)
+      .map((s): Candidate => ({ code: s.code, name: s.name, theme: t.name, themeRank: s.rank }))
+  );
   const fromRanking = ranking
     .filter((r) => r.tradingValue >= minTradingValue)
     .map((r): Candidate => ({ code: r.code, name: r.name, theme: null, themeRank: null }));
 
   const seen = new Set<string>();
-  return [...fromThemes, ...fromRanking]
+  return [...fromThemes, ...fromRecent, ...fromRanking]
     .filter((c) => !seen.has(c.code) && seen.add(c.code))
     .slice(0, MAX_CANDIDATES);
 }
 
 type CandidateCharts = { daily: Candle[]; min5: Candle[] };
+type FullCharts = CandidateCharts & { weekly: Candle[]; monthly: Candle[] };
 
-const CANDIDATE_GAP_MS = 500; // 키움 초당 5건 한도. 후보당 2건을 조회한다
+const CANDIDATE_GAP_MS = 500; // 키움 초당 5건 한도
+const CHART_GAP_MS = 250;
 
 // 키움 조회 한도 때문에 후보를 하나씩, 간격을 두고 조회한다. 실패한 후보는 건너뛴다.
-export async function collectCandidateData(
+export async function collectCandidateData<T extends CandidateCharts>(
   candidates: Candidate[],
-  fetchCharts: (code: string) => Promise<CandidateCharts>,
+  fetchCharts: (code: string) => Promise<T>,
   gapMs: number
 ): Promise<{
-  ok: ({ candidate: Candidate } & CandidateCharts)[];
+  ok: ({ candidate: Candidate } & T)[];
   skipped: CandidateNote[];
 }> {
-  const ok: ({ candidate: Candidate } & CandidateCharts)[] = [];
+  const ok: ({ candidate: Candidate } & T)[] = [];
   const skipped: CandidateNote[] = [];
   for (const [i, candidate] of candidates.entries()) {
     if (i > 0) await new Promise((resolve) => setTimeout(resolve, gapMs));
@@ -101,10 +126,17 @@ export async function collectCandidateData(
   return { ok, skipped };
 }
 
-async function fetchCharts(code: string): Promise<CandidateCharts> {
-  const daily = await getDailyChart(code, DAILY_COUNT);
-  const min5 = await getMinuteChart(code, "5", MINUTE_COUNT);
-  return { daily, min5 };
+async function fetchCharts(code: string): Promise<FullCharts> {
+  const [monthly, weekly, daily, min5] = await inSequence(
+    [
+      () => getPeriodChart(code, "month", MONTHLY_COUNT),
+      () => getPeriodChart(code, "week", WEEKLY_COUNT),
+      () => getDailyChart(code, DAILY_COUNT),
+      () => getMinuteChart(code, "5", MINUTE_COUNT),
+    ],
+    CHART_GAP_MS
+  );
+  return { monthly, weekly, daily, min5 };
 }
 
 export async function runRecommend(): Promise<AgentResponse<RecommendResult>> {
@@ -129,24 +161,28 @@ export async function runRecommend(): Promise<AgentResponse<RecommendResult>> {
   const runDir = await createRunDir("recommend");
   const imagePaths: string[] = [];
   const candidateData = [];
-  for (const { candidate, daily, min5 } of ok) {
+  for (const { candidate, monthly, weekly, daily, min5 } of ok) {
+    const weeklyPng = path.join(runDir, `${candidate.code}-weekly.png`);
     const dailyPng = path.join(runDir, `${candidate.code}-daily.png`);
     const min5Png = path.join(runDir, `${candidate.code}-min5.png`);
+    await renderChartPng(weekly, { title: `${candidate.name} 주봉 (통합)`, maPeriods: WEEKLY_MA_PERIODS, bars: LONG_BARS, outPath: weeklyPng });
     await renderChartPng(daily, { title: `${candidate.name} 일봉 (통합)`, maPeriods: DAILY_MA_PERIODS, bars: DAILY_BARS, outPath: dailyPng });
     await renderChartPng(min5, { title: `${candidate.name} 5분봉 (통합)`, maPeriods: MINUTE_MA_PERIODS, bars: MINUTE_BARS, outPath: min5Png });
-    imagePaths.push(dailyPng, min5Png);
+    imagePaths.push(weeklyPng, dailyPng, min5Png);
 
     const rank = ranking.find((r) => r.code === candidate.code);
     candidateData.push({
       candidate,
       ranking: rank ? { rank: rank.rank, tradingValue: rank.tradingValue, changeRate: rank.changeRate } : null,
+      monthly: { summary: compactSummary(summarize(monthly, MONTHLY_MA_PERIODS, SWING_LOOKBACK)) },
+      weekly: { summary: compactSummary(summarize(weekly, WEEKLY_MA_PERIODS, SWING_LOOKBACK)) },
       daily: {
         summary: compactSummary(summarize(daily, DAILY_MA_PERIODS, SWING_LOOKBACK)),
         levels: dailyLevels(daily),
         recent: daily.slice(-RECENT_DAILY),
       },
       min5: { summary: compactSummary(summarize(min5, MINUTE_MA_PERIODS, SWING_LOOKBACK)) },
-      charts: [path.basename(dailyPng), path.basename(min5Png)],
+      charts: [path.basename(weeklyPng), path.basename(dailyPng), path.basename(min5Png)],
     });
   }
 

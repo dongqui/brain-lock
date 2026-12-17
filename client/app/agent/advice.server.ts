@@ -4,6 +4,7 @@ import {
   getCompositeIndex,
   getDailyChart,
   getMinuteChart,
+  getPeriodChart,
   getStockThemes,
   getTopTradingValue,
   type Candle,
@@ -15,6 +16,8 @@ import { createRunDir, runClaude } from "./claude.server";
 import {
   DAILY_MA_PERIODS,
   MINUTE_MA_PERIODS,
+  MONTHLY_MA_PERIODS,
+  WEEKLY_MA_PERIODS,
   dailyLevels,
   summarize,
   type DailyLevels,
@@ -36,6 +39,15 @@ const DAILY_BARS = 120;
 const MINUTE_BARS = 150;
 const SWING_LOOKBACK = 60;
 const RECENT_DAILY = 5;
+export const WEEKLY_COUNT = 300; // 키움이 한 번에 주는 최대치
+export const MONTHLY_COUNT = 240;
+export const LONG_BARS = 120;
+const RECENT_YEARS = 10;
+const CHART_GAP_MS = 250; // 키움 초당 5건 한도
+
+// 신규 상장 종목은 "0091L0"처럼 영문이 섞인다
+export const isStockCode = (v: unknown): v is string =>
+  typeof v === "string" && /^[0-9A-Z]{6}$/.test(v);
 
 export type RankingInfo = { rank: number; tradingValue: string; changeRate: string };
 export type IndexInfo = { name: string; changeRate: number; upCount: number; downCount: number };
@@ -44,6 +56,9 @@ export type AdviceContext = {
   stock: { code: string; name: string };
   now: string;
   zone: SessionZone;
+  monthly: { summary: IndicatorSummary };
+  weekly: { summary: IndicatorSummary };
+  yearly: Candle[];
   daily: { summary: IndicatorSummary; levels: DailyLevels | null; recent: Candle[] };
   min30: { summary: IndicatorSummary };
   min3: { summary: IndicatorSummary };
@@ -95,6 +110,9 @@ export function buildAdviceContext(input: {
   code: string;
   name: string;
   now: Date;
+  monthly: Candle[];
+  weekly: Candle[];
+  yearly: Candle[];
   daily: Candle[];
   min30: Candle[];
   min3: Candle[];
@@ -108,6 +126,9 @@ export function buildAdviceContext(input: {
     stock: { code: input.code, name: input.name },
     now: kstString(input.now),
     zone: getSessionZone(input.now),
+    monthly: { summary: compactSummary(summarize(input.monthly, MONTHLY_MA_PERIODS, SWING_LOOKBACK)) },
+    weekly: { summary: compactSummary(summarize(input.weekly, WEEKLY_MA_PERIODS, SWING_LOOKBACK)) },
+    yearly: input.yearly.slice(-RECENT_YEARS),
     daily: {
       summary: compactSummary(summarize(input.daily, DAILY_MA_PERIODS, SWING_LOOKBACK)),
       levels: dailyLevels(input.daily),
@@ -123,6 +144,8 @@ export function buildAdviceContext(input: {
     },
     index: input.index,
     charts: [
+      { file: "monthly.png", description: `월봉 최근 ${LONG_BARS}봉, 이평 ${MONTHLY_MA_PERIODS.join("·")}` },
+      { file: "weekly.png", description: `주봉 최근 ${LONG_BARS}봉, 이평 ${WEEKLY_MA_PERIODS.join("·")}` },
       { file: "daily.png", description: `일봉 최근 ${DAILY_BARS}봉, 이평 ${DAILY_MA_PERIODS.join("·")}` },
       { file: "min30.png", description: `30분봉 최근 ${MINUTE_BARS}봉(통합), 이평 ${MINUTE_MA_PERIODS.join("·")}` },
       { file: "min3.png", description: `3분봉 최근 ${MINUTE_BARS}봉(통합), 이평 ${MINUTE_MA_PERIODS.join("·")}` },
@@ -171,23 +194,42 @@ async function loadMarketInfo(code: string) {
   return { name: stock?.name ?? code, index, rankingItem, userThemes, kiwoomThemes };
 }
 
+// 키움 조회를 하나씩, 간격을 두고 실행한다
+export async function inSequence<T>(tasks: (() => Promise<T>)[], gapMs: number): Promise<T[]> {
+  const out: T[] = [];
+  for (const [i, task] of tasks.entries()) {
+    if (i > 0) await new Promise((resolve) => setTimeout(resolve, gapMs));
+    out.push(await task());
+  }
+  return out;
+}
+
 export async function runAdvice(
   code: string,
   signal?: AbortSignal
 ): Promise<AgentResponse<AdviceResult>> {
   const now = new Date();
-  // 차트 조회 실패는 그대로 던진다(조언에는 세 차트가 모두 필요하다)
-  const [daily, min30, min3, info] = await Promise.all([
-    getDailyChart(code, DAILY_COUNT),
-    getMinuteChart(code, "30", MINUTE_COUNT),
-    getMinuteChart(code, "3", MINUTE_COUNT),
-    loadMarketInfo(code),
-  ]);
+  const info = await loadMarketInfo(code);
+  // 차트 조회 실패는 그대로 던진다(조언에는 차트가 모두 필요하다). 한도 때문에 하나씩 조회한다
+  const [monthly, weekly, yearly, daily, min30, min3] = await inSequence(
+    [
+      () => getPeriodChart(code, "month", MONTHLY_COUNT),
+      () => getPeriodChart(code, "week", WEEKLY_COUNT),
+      () => getPeriodChart(code, "year", RECENT_YEARS),
+      () => getDailyChart(code, DAILY_COUNT),
+      () => getMinuteChart(code, "30", MINUTE_COUNT),
+      () => getMinuteChart(code, "3", MINUTE_COUNT),
+    ],
+    CHART_GAP_MS
+  );
 
   const context = buildAdviceContext({
     code,
     name: info.name,
     now,
+    monthly,
+    weekly,
+    yearly,
     daily,
     min30,
     min3,
@@ -201,6 +243,8 @@ export async function runAdvice(
   const runDir = await createRunDir("advice");
   const png = (file: string) => path.join(runDir, file);
   await Promise.all([
+    renderChartPng(monthly, { title: `${info.name} 월봉 (통합)`, maPeriods: MONTHLY_MA_PERIODS, bars: LONG_BARS, outPath: png("monthly.png") }),
+    renderChartPng(weekly, { title: `${info.name} 주봉 (통합)`, maPeriods: WEEKLY_MA_PERIODS, bars: LONG_BARS, outPath: png("weekly.png") }),
     renderChartPng(daily, { title: `${info.name} 일봉 (통합)`, maPeriods: DAILY_MA_PERIODS, bars: DAILY_BARS, outPath: png("daily.png") }),
     renderChartPng(min30, { title: `${info.name} 30분봉 (통합)`, maPeriods: MINUTE_MA_PERIODS, bars: MINUTE_BARS, outPath: png("min30.png") }),
     renderChartPng(min3, { title: `${info.name} 3분봉 (통합)`, maPeriods: MINUTE_MA_PERIODS, bars: MINUTE_BARS, outPath: png("min3.png") }),

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildAdviceContext } from "./advice.server";
+import { buildAdviceContext, isStockCode } from "./advice.server";
 import { ADVICE_SCHEMA, type BriefingResult, type BriefingTheme } from "./schemas";
 import { rising } from "./testCandles";
 
@@ -9,6 +9,9 @@ const base: Parameters<typeof buildAdviceContext>[0] = {
   name: "테스트",
   now: new Date("2026-12-14T11:00:00+09:00"),
   daily: rising(300),
+  weekly: rising(300),
+  monthly: rising(240),
+  yearly: rising(20),
   min30: rising(600),
   min3: rising(600),
   rankingItem: null,
@@ -23,8 +26,9 @@ function briefingWith(theme: Pick<BriefingTheme, "name" | "stocks">): BriefingRe
     marketState: "강세",
     marketReason: "",
     leadingThemes: [
-      { ...theme, strength: "강", limitUpCount: 0, reason: "", confidence: "상", userRegistered: false },
+      { ...theme, strength: "강", duration: "", limitUpCount: 0, reason: "", confidence: "상", userRegistered: false },
     ],
+    recentThemes: [],
     timeZoneNote: "",
     cautions: [],
     checkYourself: [],
@@ -75,4 +79,30 @@ test("ADVICE_SCHEMA: 최상위 required가 AdviceResult의 모든 필드를 포�
     [...(ADVICE_SCHEMA.required as string[])].sort(),
     ["checkYourself", "reasons", "ruleIds", "stop", "targets", "technique", "verdict", "violated"]
   );
+});
+
+test("buildAdviceContext: 주봉·월봉 요약과 차트, 최근 10년 연봉을 넣는다", () => {
+  const ctx = buildAdviceContext(base);
+  assert.equal(ctx.weekly.summary.alignment, "정배열");
+  assert.equal(ctx.monthly.summary.alignment, "정배열");
+  assert.equal(ctx.yearly.length, 10);
+  assert.deepEqual(
+    ctx.charts.map((c) => c.file),
+    ["monthly.png", "weekly.png", "daily.png", "min30.png", "min3.png"]
+  );
+});
+
+test("buildAdviceContext: 신규 상장이라 주봉·월봉·연봉이 한두 개여도 만들어진다", () => {
+  const ctx = buildAdviceContext({ ...base, weekly: rising(2), monthly: rising(1), yearly: rising(1) });
+  assert.equal(ctx.weekly.summary.ma[5], null);
+  assert.equal(ctx.yearly.length, 1);
+});
+
+test("isStockCode: 숫자 6자리와 영문 대문자가 섞인 6자리를 받는다", () => {
+  assert.equal(isStockCode("053800"), true);
+  assert.equal(isStockCode("0091L0"), true);
+});
+
+test("isStockCode: 길이가 다르거나 접미·소문자·다른 타입이면 거절한다", () => {
+  for (const v of ["05380", "053800_AL", "0091l0", "", 53800, null]) assert.equal(isStockCode(v), false);
 });

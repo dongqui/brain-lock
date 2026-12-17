@@ -7,6 +7,7 @@ const result: BriefingResult = {
   marketState: "중립",
   marketReason: "",
   leadingThemes: [],
+  recentThemes: [],
   timeZoneNote: "",
   cautions: [],
   checkYourself: [],

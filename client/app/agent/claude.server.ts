@@ -37,7 +37,7 @@ export type ClaudeResult<T> = {
 };
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
-const RUNS_DIR = path.join(REPO_ROOT, "docs/agent/runs");
+export const RUNS_DIR = path.join(REPO_ROOT, "docs/agent/runs");
 const DEFAULT_TIMEOUT_MS = 180_000;
 const MODEL = "opus";
 

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { TopTradingValueItem } from "@brain-lock/kiwoom";
-import { STRONG_MIN_CHANGE_RATE, minTradingValueAt, pickStrongStocks } from "./briefing.server";
+import type { Candle } from "@brain-lock/kiwoom";
+import { STRONG_MIN_CHANGE_RATE, minTradingValueAt, pickStrongStocks, recentDays } from "./briefing.server";
 
 const MIN = 10_000;
 
@@ -69,3 +70,25 @@ test("minTradingValueAt: 정규장 전(프리)은 장 시작 기준", () =>
   assert.equal(minTradingValueAt(kst("2026-12-14T08:30:00")), 5_000));
 test("minTradingValueAt: 자정 넘은 장전은 전일 마감 기준", () =>
   assert.equal(minTradingValueAt(kst("2026-12-15T07:00:00")), 200_000));
+
+const day = (time: string, close: number, tradingValue: number): Candle => ({
+  time, open: close, high: close, low: close, close, volume: 1, tradingValue,
+});
+
+test("recentDays: 오늘 봉을 빼고 직전 N일의 등락률과 거래대금", () => {
+  const daily = [day("20261211", 100, 10), day("20261214", 110, 20), day("20261215", 99, 30), day("20261216", 120, 40)];
+  assert.deepEqual(recentDays(daily, 2), [
+    { date: "20261214", changeRate: 10, tradingValue: 20 },
+    { date: "20261215", changeRate: -10, tradingValue: 30 },
+  ]);
+});
+
+test("recentDays: 전일 종가가 없는 상장 첫날은 뺀다", () => {
+  const daily = [day("20261211", 100, 10), day("20261214", 130, 20), day("20261215", 169, 30)];
+  assert.deepEqual(recentDays(daily, 5), [{ date: "20261214", changeRate: 30, tradingValue: 20 }]);
+});
+
+test("recentDays: 봉이 하나뿐이거나 없으면 빈 배열", () => {
+  assert.deepEqual(recentDays([day("20261216", 100, 1)], 5), []);
+  assert.deepEqual(recentDays([], 5), []);
+});

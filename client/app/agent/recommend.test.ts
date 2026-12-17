@@ -8,6 +8,7 @@ function theme(name: string, strength: BriefingTheme["strength"], codes: string[
   return {
     name,
     strength,
+    duration: "",
     stocks: codes.map((code, i) => ({ code, name: code, rank: i + 1 })),
     limitUpCount: 0,
     reason: "",
@@ -16,11 +17,15 @@ function theme(name: string, strength: BriefingTheme["strength"], codes: string[
   };
 }
 
-function briefingOf(leadingThemes: BriefingTheme[]): BriefingResult {
+function briefingOf(
+  leadingThemes: BriefingTheme[],
+  recentThemes: BriefingResult["recentThemes"] = []
+): BriefingResult {
   return {
     marketState: "강세",
     marketReason: "",
     leadingThemes,
+    recentThemes,
     timeZoneNote: "",
     cautions: [],
     checkYourself: [],
@@ -99,4 +104,13 @@ test("RECOMMEND_SCHEMA: Claude 출력에 skipped는 없다", () => {
     [...(RECOMMEND_SCHEMA.required as string[])].sort(),
     ["checkYourself", "noPickReason", "picks", "rejected", "ruleIds"]
   );
+});
+
+test("pickCandidates: 최근 며칠 주도였던 테마의 1·2등은 오늘 테마 다음, 순위 앞에 온다", () => {
+  const recent = [
+    { name: "원전", lastLedDate: "20261216", stocks: [{ code: "N1", name: "N1", rank: 1 }, { code: "N2", name: "N2", rank: 2 }, { code: "N3", name: "N3", rank: 3 }], note: "" },
+  ];
+  const out = pickCandidates(briefingOf([theme("보안", "강", ["A1"])], recent), [rk("Z1", 900)], 100);
+  assert.deepEqual(out.map((c) => c.code), ["A1", "N1", "N2", "Z1"]);
+  assert.deepEqual(out[1], { code: "N1", name: "N1", theme: "원전", themeRank: 1 });
 });

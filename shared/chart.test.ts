@@ -19,8 +19,8 @@ test("toDailyCandles: 일자를 time으로 쓰고 오래된 순으로 정렬한�
     { cur_prc: "-171700", open_pric: "+172000", high_pric: "+173000", low_pric: "-171000", trde_qty: "200", trde_prica: "34", dt: "20261215", pred_pre: "-100", pred_pre_sig: "5" },
   ];
   assert.deepEqual(toDailyCandles(rows), [
-    { time: "20261215", open: 172000, high: 173000, low: 171000, close: 171700, volume: 200 },
-    { time: "20261216", open: 170000, high: 170100, low: 168700, close: 169100, volume: 1351373 },
+    { time: "20261215", open: 172000, high: 173000, low: 171000, close: 171700, volume: 200, tradingValue: 34 },
+    { time: "20261216", open: 170000, high: 170100, low: 168700, close: 169100, volume: 1351373, tradingValue: 228682 },
   ]);
 });
 

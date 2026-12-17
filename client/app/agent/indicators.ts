@@ -3,6 +3,9 @@ import type { Candle } from "@brain-lock/kiwoom";
 export const DAILY_MA_PERIODS = [3, 5, 10, 20, 33, 45, 60, 120, 240] as const;
 // 통합(KRX+NXT) 분봉 차트에서 보는 이평 기간
 export const MINUTE_MA_PERIODS: readonly number[] = [5, 10, 20, 40, 120, 240, 480];
+// 주봉·월봉 이평 기간. 원칙 문서에 수치가 없어 정한 임의값
+export const WEEKLY_MA_PERIODS = [5, 10, 20, 60, 120] as const;
+export const MONTHLY_MA_PERIODS = [5, 10, 20, 60] as const;
 // 수렴 판정 폭(%). 원칙 문서에 수치가 없어 정한 임의값
 export const CONVERGE_PCT = 3;
 

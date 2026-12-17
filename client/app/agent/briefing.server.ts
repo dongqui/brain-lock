@@ -1,15 +1,18 @@
 import {
   getCompositeIndex,
+  getDailyChart,
   getStockThemes,
   getTopTradingValue,
+  type Candle,
   type IndustryTheme,
   type SectorMarketType,
   type StockThemeIndex,
   type TopTradingValueItem,
 } from "@brain-lock/kiwoom";
 import { prisma } from "../db.server";
-import { bareCode, kstString } from "./advice.server";
-import { createRunDir, runClaude } from "./claude.server";
+import { bareCode, inSequence, kstString } from "./advice.server";
+import { loadPreviousBriefings } from "./briefingHistory.server";
+import { RUNS_DIR, createRunDir, runClaude } from "./claude.server";
 import { setLatestBriefing } from "./latestBriefing.server";
 import { BRIEFING_INSTRUCTION } from "./prompts";
 import { BRIEFING_SCHEMA, type AgentResponse, type BriefingResult } from "./schemas";
@@ -38,6 +41,27 @@ export function minTradingValueAt(now: Date): number {
   const sinceOpen = kst.getUTCHours() * 60 + kst.getUTCMinutes() - 9 * 60;
   const step = MIN_TRADING_VALUE_STEPS.find(([minutes]) => sinceOpen >= minutes);
   return step ? step[1] : MIN_TRADING_VALUE_STEPS[MIN_TRADING_VALUE_STEPS.length - 1][1];
+}
+
+const RECENT_DAYS = 5; // 강한 종목마다 직전 며칠을 같이 본다
+const PREVIOUS_BRIEFING_DAYS = 3;
+const MAX_HISTORY_STOCKS = 15; // 일봉을 조회할 강한 종목 수 상한(순위 순)
+const HISTORY_GAP_MS = 250; // 키움 초당 5건 한도
+
+export type DayMove = { date: string; changeRate: number; tradingValue: number | null };
+
+// 마지막 봉(오늘)을 뺀 직전 days일의 등락률(%)과 거래대금(백만원)
+export function recentDays(daily: Candle[], days: number): DayMove[] {
+  return daily
+    .slice(0, -1)
+    .map((c, i) => ({ c, prev: daily[i - 1] }))
+    .filter(({ prev }) => prev !== undefined)
+    .slice(-days)
+    .map(({ c, prev }) => ({
+      date: c.time,
+      changeRate: Math.round((c.close / prev.close - 1) * 10000) / 100,
+      tradingValue: c.tradingValue ?? null,
+    }));
 }
 
 export type StrongStock = {
@@ -110,13 +134,24 @@ export async function runBriefing(): Promise<AgentResponse<BriefingResult>> {
   const strongCodes = pickStrongStocks(ranking, new Map(), [], minTradingValue).map((s) => s.code);
   const themeIndex = await getStockThemes(strongCodes);
 
+  const strongStocks = pickStrongStocks(ranking, themeIndex, userThemes, minTradingValue);
+  // 일봉 조회가 실패한 종목은 recentDays 없이 둔다
+  const histories = await inSequence(
+    strongStocks.slice(0, MAX_HISTORY_STOCKS).map(
+      (s) => () => getDailyChart(s.code, RECENT_DAYS + 2).then((d) => recentDays(d, RECENT_DAYS)).catch(() => null)
+    ),
+    HISTORY_GAP_MS
+  );
+  const today = kstString(now).slice(0, 10).replaceAll("-", "");
+
   const data = {
     now: kstString(now),
     zone: getSessionZone(now),
     index: { kospi, kosdaq },
     minTradingValue,
     ranking: ranking.map(toStock),
-    strongStocks: pickStrongStocks(ranking, themeIndex, userThemes, minTradingValue),
+    strongStocks: strongStocks.map((s, i) => ({ ...s, recentDays: histories[i] ?? null })),
+    previousBriefings: await loadPreviousBriefings(RUNS_DIR, today, PREVIOUS_BRIEFING_DAYS),
     userThemes: userThemes.map((t) => ({
       name: t.name,
       stocks: t.stocks.map((s) => ({ code: bareCode(s.stockCode), name: s.stockName })),

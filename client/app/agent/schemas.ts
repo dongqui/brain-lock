@@ -16,6 +16,7 @@ export type AdviceResult = {
 export type BriefingTheme = {
   name: string;
   strength: "강" | "중" | "약";
+  duration: string; // 며칠째 강한지. 예: "3일째", "오늘 첫날"
   stocks: { code: string; name: string; rank: number }[];
   limitUpCount: number;
   reason: string;
@@ -23,10 +24,19 @@ export type BriefingTheme = {
   userRegistered: boolean;
 };
 
+// 최근 며칠 주도였지만 오늘은 쉬는 테마
+export type RecentTheme = {
+  name: string;
+  lastLedDate: string; // YYYYMMDD
+  stocks: { code: string; name: string; rank: number }[];
+  note: string;
+};
+
 export type BriefingResult = {
   marketState: "강세" | "중립" | "약세";
   marketReason: string;
   leadingThemes: BriefingTheme[];
+  recentThemes: RecentTheme[];
   timeZoneNote: string;
   cautions: string[];
   checkYourself: string[];
@@ -72,6 +82,11 @@ export const ADVICE_SCHEMA = objectSchema({
   ruleIds: STRINGS,
 });
 
+const THEME_STOCKS: Schema = {
+  type: "array",
+  items: objectSchema({ code: STRING, name: STRING, rank: { type: "integer" } }),
+};
+
 export const BRIEFING_SCHEMA = objectSchema({
   marketState: enumOf("강세", "중립", "약세"),
   marketReason: STRING,
@@ -80,15 +95,17 @@ export const BRIEFING_SCHEMA = objectSchema({
     items: objectSchema({
       name: STRING,
       strength: enumOf("강", "중", "약"),
-      stocks: {
-        type: "array",
-        items: objectSchema({ code: STRING, name: STRING, rank: { type: "integer" } }),
-      },
+      duration: STRING,
+      stocks: THEME_STOCKS,
       limitUpCount: { type: "integer" },
       reason: STRING,
       confidence: enumOf("상", "중", "하"),
       userRegistered: { type: "boolean" },
     }),
+  },
+  recentThemes: {
+    type: "array",
+    items: objectSchema({ name: STRING, lastLedDate: STRING, stocks: THEME_STOCKS, note: STRING }),
   },
   timeZoneNote: STRING,
   cautions: STRINGS,
