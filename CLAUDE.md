@@ -108,7 +108,7 @@ No test runner is configured yet.
 | `ranking.ts` | 거래대금 상위 종목 조회                                                           |
 | `socket.ts`  | Kiwoom WebSocket 클라이언트 — `createKiwoomSocket(environment?)` 팩토리           |
 | `stocks.ts`  | 종목 마스터 조회 (코스피 + 코스닥)                                                |
-| `chart.ts`   | 일봉·분봉 차트 조회 (통합 기준) — `getDailyChart`, `getMinuteChart`              |
+| `chart.ts`   | 일봉·분봉·주봉·월봉·연봉 차트 조회 (통합 기준) — `getDailyChart`, `getMinuteChart`, `getPeriodChart` |
 | `themeGroups.ts` | 종목의 키움 테마 소속 조회 — `getStockThemes`                                 |
 | `types.ts`   | 모든 TypeScript 타입 정의                                                         |
 | `index.ts`   | 배럴 익스포트                                                                     |
@@ -150,6 +150,7 @@ No test runner is configured yet.
 | `app/agent/chartImage.server.ts`                    | 봉차트 PNG 생성 (Claude가 읽는 이미지)          |
 | `app/agent/advice.server.ts`                        | 매수 전 조언 — `POST /api/agent/advice`         |
 | `app/agent/briefing.server.ts`                      | 시황 브리핑 — `POST /api/agent/briefing`        |
+| `app/agent/briefingHistory.server.ts`               | 실행 기록에서 앞선 날의 브리핑(주도 테마) 로드  |
 | `app/agent/recommend.server.ts`                     | 종목 추천 — `POST /api/agent/recommend`         |
 | `app/routes/agent.tsx`                              | `/agent` — 브리핑·추천 화면                     |
 | `app/routes/trade/components/AgentAdvicePanel.tsx`  | 매수 확인 창의 조언 패널 (주문을 막지 않음)     |
@@ -161,7 +162,10 @@ No test runner is configured yet.
 - 이 PC의 Claude Code 로그인(구독)에 의존한다. `claude auth login`이 되어 있어야 한다.
 - `ANTHROPIC_API_KEY`를 `.env*`에 넣지 않는다. 있으면 구독이 아니라 API 요금으로 과금된다(자식 프로세스 환경에서도 제거한다).
 - `docs/agent/`(원칙 문서, 강의 정리 노트, 실행 기록 `runs/`)는 커밋하지 않는다. 강의 문장을 코드나 커밋되는 문서에 옮기지 않는다.
-- 종목코드는 6자리로 다루고, 키움 차트 조회 때만 `_AL`(통합) 접미를 붙인다(`shared/chart.ts`). 순위 응답의 `stk_cd`에는 접미가 붙어 온다.
+- 종목코드는 6자리로 다루고, 키움 차트 조회 때만 `_AL`(통합) 접미를 붙인다(`shared/chart.ts`). 순위 응답의 `stk_cd`에는 접미가 붙어 온다. 신규 상장 종목은 `0091L0`처럼 영문 대문자가 섞인다.
+- 긴 주기부터 본다. 조언에는 월봉·주봉·일봉·30분봉·3분봉 차트와 최근 10년 연봉을, 추천에는 후보마다 주봉·일봉·5분봉 차트와 주봉·월봉 수치를 넘긴다.
+- 테마는 오늘 하루만 보지 않는다. 브리핑에 강한 종목의 직전 5거래일 등락·거래대금과 앞선 3일의 브리핑 기록(`docs/agent/runs/`)을 넘겨, 테마가 며칠째인지(`duration`)와 오늘 쉬는 최근 테마(`recentThemes`)를 받는다. 최근 테마의 1·2등도 추천 후보에 든다. 브리핑을 돌리지 않은 날의 테마는 알 수 없다.
+- 키움 조회는 초당 5건 한도라 차트는 하나씩 간격을 두고 조회한다(`inSequence`).
 
 ### Environment Variables
 
