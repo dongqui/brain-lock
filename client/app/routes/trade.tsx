@@ -159,7 +159,8 @@ export default function Trade() {
 
   return (
     <div className="min-h-screen bg-gray-950 flex flex-col items-center justify-center">
-      <div className="w-full max-w-xs mb-2 flex justify-end">
+      <div className="w-full max-w-xs mb-2 flex justify-end gap-3">
+        <a href="/agent" className="text-xs text-gray-500 hover:text-white">에이전트 →</a>
         <a href="/themes" className="text-xs text-gray-500 hover:text-white">테마 분석 →</a>
       </div>
       <form className="bg-gray-900 border border-gray-700 rounded-xl w-full max-w-xs p-4 space-y-3">

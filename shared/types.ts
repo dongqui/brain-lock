@@ -166,21 +166,21 @@ export interface GetTopTradingValueResponse extends KiwoomResponseBase {
 export type SectorMarketType = "0" | "1";
 
 export interface IndustryIndexItem {
-  upjong_cd: string;
-  upjong_nm: string;
-  cur_idx: string;
+  stk_cd: string; // 업종코드
+  stk_nm: string;
+  cur_prc: string; // 지수, 등락 부호가 붙어 온다
+  pre_sig: string;
   pred_pre: string;
-  pred_pre_sig: string;
   flu_rt: string;
   trde_qty: string;
   trde_prica: string;
-  up_cnt: string;
-  down_cnt: string;
-  flat_cnt: string;
+  rising: string;
+  stdns: string; // 보합
+  fall: string;
 }
 
 export interface IndustryIndexResponse extends KiwoomResponseBase {
-  upjong_index: IndustryIndexItem[];
+  all_inds_idex: IndustryIndexItem[];
 }
 
 export interface IndustryTheme {
@@ -194,4 +194,53 @@ export interface IndustryTheme {
   upCount: number;
   downCount: number;
   flatCount: number;
+}
+
+// 차트 (ka10080 분봉, ka10081 일봉) — docs/kiwoom_chart_api.md
+export interface StockMinuteChartCandle {
+  cur_prc: string;
+  trde_qty: string;
+  cntr_tm: string; // YYYYMMDDHHmmss
+  open_pric: string;
+  high_pric: string;
+  low_pric: string;
+  acc_trde_qty: string;
+  pred_pre: string;
+  pred_pre_sig: string;
+}
+
+export interface StockMinuteChartResponse extends KiwoomResponseBase {
+  stk_cd: string;
+  stk_min_pole_chart_qry: StockMinuteChartCandle[];
+}
+
+export interface StockPeriodChartCandle {
+  cur_prc: string;
+  trde_qty: string;
+  trde_prica: string;
+  dt: string; // YYYYMMDD
+  open_pric: string;
+  high_pric: string;
+  low_pric: string;
+  pred_pre: string;
+  pred_pre_sig: string;
+  trde_tern_rt?: string;
+}
+
+export interface StockDailyChartResponse extends KiwoomResponseBase {
+  stk_cd: string;
+  stk_dt_pole_chart_qry: StockPeriodChartCandle[];
+}
+
+// 테마 (ka90001 테마그룹별요청)
+export interface ThemeGroupItem {
+  thema_grp_cd: string;
+  thema_nm: string;
+  stk_num: string;
+  flu_rt: string;
+  main_stk: string;
+}
+
+export interface ThemeGroupResponse extends KiwoomResponseBase {
+  thema_grp: ThemeGroupItem[];
 }

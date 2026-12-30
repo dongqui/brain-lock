@@ -13,3 +13,13 @@ export { parseOrderExecution } from "./orderExecution.js";
 export type { OrderExecution, OrderExecutionSide } from "./orderExecution.js";
 export type { RankingItem, ThemeStockWithLeader, ThemeWithLeader, ThemesApiResponse } from "./themes.js";
 export { getCompositeIndex } from "./sector.js";
+export {
+  getDailyChart,
+  getMinuteChart,
+  getPeriodChart,
+  toDailyCandles,
+  toMinuteCandles,
+} from "./chart.js";
+export type { Candle, ChartPeriod, MinuteScope } from "./chart.js";
+export { getStockThemes } from "./themeGroups.js";
+export type { StockThemeIndex } from "./themeGroups.js";

@@ -19,3 +19,6 @@ client/prisma/prisma/
 # SQLite
 **/*.db
 **/prisma/migrations/*.db
+
+# 주식 에이전트: 강의 정리 노트·원칙 문서·실행 기록 (개인 학습 자료, 커밋 금지)
+docs/agent/
